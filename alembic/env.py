@@ -23,7 +23,7 @@ def get_database_url() -> str:
         from settings.settings import settings  # type: ignore
 
         url = getattr(settings, "SYNC_DATABASE_URL", None) or getattr(
-            settings, "DATABASE_URL", None
+            settings, "DB_URL", None
         )
     except (ImportError, AttributeError):
         pass
@@ -36,11 +36,11 @@ def get_database_url() -> str:
             load_dotenv(os.path.join(BASE_DIR, ".env"))
         except ImportError:
             pass
-        url = os.getenv("SYNC_DATABASE_URL") or os.getenv("DATABASE_URL")
+        url = os.getenv("SYNC_DATABASE_URL") or os.getenv("DB_URL")
 
     # 3) дефолт — если ни настроек, ни .env ещё нет
     if not url:
-        url = "sqlite:///./database/database.db"
+        url = "sqlite+aiosqlite:///database.db"
 
     # Alembic синхронный: aiosqlite-драйвер ему не подходит
     if url.startswith("sqlite+aiosqlite://"):
@@ -57,14 +57,18 @@ def get_database_url() -> str:
     return url
 
 
-DATABASE_URL = get_database_url()
+DB_URL = get_database_url()
 
 config = context.config
+
+from database.session import DB_URL
+
+config.set_main_option("sqlalchemy.url", DB_URL.replace("+aiosqlite", ""))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+config.set_main_option("sqlalchemy.url", DB_URL.replace("+aiosqlite", ""))
 
 target_metadata = Base.metadata
 

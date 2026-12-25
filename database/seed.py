@@ -1,6 +1,28 @@
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+import asyncio
 
-DB_URL = "sqlite+aiosqlite:///furniture.db"
+from database.crud import CrudFurniture
 
-engine = create_async_engine(DB_URL)
-Session = async_sessionmaker(engine, expire_on_commit=False)
+CATEGORIES = [
+    ("Спальная мебель", "country"),
+    ("Кухонная мебель", "kitchen"),
+    ("Мягкая мебель", "country"),
+    ("Столы и стулья", "country"),
+    ("Тумбы и комоды", "none"),
+    ("Кровати", "none"),
+    ("Матрасы", "none"),
+    ("Шкафы", "none"),
+]
+
+
+async def main():
+    crud = CrudFurniture()
+    for name, category_type in CATEGORIES:
+        try:
+            await crud.add_category(name, category_type)
+        except ValueError:
+            pass  # уже есть
+    print("Категорий в базе:", len(await crud.get_categories()))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
