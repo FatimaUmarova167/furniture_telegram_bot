@@ -1,28 +1,12 @@
-import asyncio
+from pathlib import Path
 
-from database.crud import CrudFurniture
-
-CATEGORIES = [
-    ("Спальная мебель", "country"),
-    ("Кухонная мебель", "kitchen"),
-    ("Мягкая мебель", "country"),
-    ("Столы и стулья", "country"),
-    ("Тумбы и комоды", "none"),
-    ("Кровати", "none"),
-    ("Матрасы", "none"),
-    ("Шкафы", "none"),
-]
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 
-async def main():
-    crud = CrudFurniture()
-    for name, category_type in CATEGORIES:
-        try:
-            await crud.add_category(name, category_type)
-        except ValueError:
-            pass  # уже есть
-    print("Категорий в базе:", len(await crud.get_categories()))
+BASE_DIR = Path(__file__).resolve().parent.parent
+DB_PATH = BASE_DIR / "database.db"
 
+DB_URL = f"sqlite+aiosqlite:///{DB_PATH.as_posix()}"
 
-if __name__ == "__main__":
-    asyncio.run(main())
+engine = create_async_engine(DB_URL)
+Session = async_sessionmaker(engine, expire_on_commit=False)
