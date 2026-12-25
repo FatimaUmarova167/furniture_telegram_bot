@@ -2,8 +2,10 @@ from aiogram import Router, html
 from aiogram.types import CallbackQuery, Message
 
 from database.crud import CrudFurniture
+from handlers.backend.products import show_products
 from keyboard.callbacks import CategoryCB, CountryCB, KitchenTypeCB
 from keyboard.main_menu import country_menu, kitchen_menu
+
 
 router = Router(name="categories")
 crud = CrudFurniture()
@@ -38,19 +40,25 @@ async def select_category(
             reply_markup=kitchen_menu(category.id),
         )
     else:
-        # Здесь подключим show_products после получения кода №5.
-        await callback.answer("Список товаров пока не подключён", show_alert=True)
+        await callback.answer()
+        await show_products(callback.message, callback_data.category_id) 
 
 
 @router.callback_query(CountryCB.filter())
 async def select_country(callback: CallbackQuery, callback_data: CountryCB) -> None:
-    # Ожидаем show_products от участника 5.
-    await callback.answer("Список товаров пока не подключён", show_alert=True)
+    await callback.answer()
+    await show_products(
+        callback.message, callback_data.category_id,
+        country=callback_data.country or None,
+    )
 
 
 @router.callback_query(KitchenTypeCB.filter())
 async def select_kitchen_type(
     callback: CallbackQuery, callback_data: KitchenTypeCB
 ) -> None:
-    # Ожидаем show_products от участника 5.
-    await callback.answer("Список товаров пока не подключён", show_alert=True)
+    await callback.answer()
+    await show_products(
+        callback.message, callback_data.category_id,
+        kitchen_type=callback_data.kitchen_type or None,
+    )
