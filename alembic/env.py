@@ -12,62 +12,14 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from database.models import Base  # noqa: E402
-
-
-def get_database_url() -> str:
-    """URL базы: из settings.py коллеги -> из .env -> дефолт."""
-    url = None
-
-    # 1) настройки коллеги (когда settings/settings.py появится)
-    try:
-        from settings.settings import settings  # type: ignore
-
-        url = getattr(settings, "SYNC_DATABASE_URL", None) or getattr(
-            settings, "DB_URL", None
-        )
-    except (ImportError, AttributeError):
-        pass
-
-    # 2) напрямую из .env
-    if not url:
-        try:
-            from dotenv import load_dotenv
-
-            load_dotenv(os.path.join(BASE_DIR, ".env"))
-        except ImportError:
-            pass
-        url = os.getenv("SYNC_DATABASE_URL") or os.getenv("DB_URL")
-
-    # 3) дефолт — если ни настроек, ни .env ещё нет
-    if not url:
-        url = "sqlite+aiosqlite:///database.db"
-
-    # Alembic синхронный: aiosqlite-драйвер ему не подходит
-    if url.startswith("sqlite+aiosqlite://"):
-        url = url.replace("sqlite+aiosqlite://", "sqlite://", 1)
-
-    # относительный путь резолвим от корня проекта, а не от текущей директории
-    prefix = "sqlite:///"
-    if url.startswith(prefix):
-        raw = url[len(prefix):]
-        if not os.path.isabs(raw):
-            raw = os.path.normpath(os.path.join(BASE_DIR, raw))
-        url = prefix + raw.replace("\\", "/")
-
-    return url
-
-
-DB_URL = get_database_url()
+from database.session import DB_URL  # noqa: E402
 
 config = context.config
-
-from database.session import DB_URL
-
-config.set_main_option("sqlalchemy.url", DB_URL.replace("+aiosqlite", ""))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+# Alembic синхронный, aiosqlite ему не подходит
 config.set_main_option("sqlalchemy.url", DB_URL.replace("+aiosqlite", ""))
 
 target_metadata = Base.metadata
