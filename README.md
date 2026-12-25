@@ -60,7 +60,16 @@ BOT_TOKEN=ваш_токен
 ADMIN_IDS=123456789,987654321
 ```
 
-5. Запустить бота:
+5. Создать таблицы и заполнить начальные категории:
+
+```bash
+alembic upgrade head
+python -m database.seed
+```
+
+Файл базы `database.db` создаётся в корне проекта.
+
+6. Запустить бота:
 
 ```bash
 python main.py
