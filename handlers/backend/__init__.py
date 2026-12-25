@@ -1,7 +1,8 @@
 from aiogram import Router
 
-from . import categories, start
+from . import categories, products, start
 
 user_router = Router(name="user")
 user_router.include_router(start.router)
 user_router.include_router(categories.router)
+user_router.include_router(products.router)
