@@ -53,10 +53,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-4. Создать файл `.env` по примеру `.env.example` и указать токен бота, который выдаёт `@BotFather`:
+4. Создать файл `.env` по примеру `.env.example`, указать токен бота от `@BotFather` и ID администраторов через запятую:
 
 ```env
 BOT_TOKEN=ваш_токен
+ADMIN_IDS=123456789,987654321
 ```
 
 5. Запустить бота:

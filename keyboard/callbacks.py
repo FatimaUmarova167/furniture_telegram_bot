@@ -35,7 +35,7 @@ class FurnitureCB(CallbackData, prefix="furniture"):
 
 
 class CategoryTypeCB(CallbackData, prefix="category_type"):
-    category_type: str  # country, kitchen, list
+    category_type: str  # country, kitchen, none
 
 
 class AdminCB(CallbackData, prefix="admin"):
