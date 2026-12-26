@@ -26,21 +26,15 @@ class PageCB(CallbackData, prefix="page"):
     kitchen_type: str
 
 
-class FurnitureCB(CallbackData, prefix="furniture"):
-    furniture_id: int
-    category_id: int
-    page: int
-    country: str
-    kitchen_type: str
-
-
 class CategoryTypeCB(CallbackData, prefix="category_type"):
     category_type: str  # country, kitchen, none
 
 
 class AdminCB(CallbackData, prefix="admin"):
-    # menu, add_category, add_furniture, delete_furniture,
-    # delete_category, delete_item, delete_confirm
+    # menu, add_category, add_furniture,
+    # delete_furniture, delete_category, delete_page, delete_item,
+    # delete_confirm, delete_cancel
     action: str
-    category_id: int
-    furniture_id: int
+    category_id: int = 0
+    furniture_id: int = 0
+    page: int = 0
