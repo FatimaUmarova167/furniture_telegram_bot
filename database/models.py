@@ -46,7 +46,7 @@ class Category(Base):
 
 
 class Furniture(Base):
-    __tablename__ = "furnitures"
+    __tablename__ = "furniture"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     description = Column(Text, nullable=False)
@@ -67,7 +67,7 @@ class FurniturePhoto(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     furniture_id = Column(
-        Integer, ForeignKey("furnitures.id", ondelete="CASCADE"), nullable=False
+        Integer, ForeignKey("furniture.id", ondelete="CASCADE"), nullable=False
     )
     file_id = Column(String(255), nullable=False)
     file_path = Column(String(500), nullable=True)
