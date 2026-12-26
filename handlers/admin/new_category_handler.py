@@ -1,6 +1,6 @@
 import asyncio
 
-from aiogram import F
+from aiogram import F, html
 from aiogram.filters import CommandStart, StateFilter
 from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.types import ReplyKeyboardRemove
@@ -12,6 +12,7 @@ from keyboard.button_template import (
     CATEGORY_TYPES,
     category_cancel_kb,
     category_kb,
+    make_row_inline_keyboards,
 )
 from keyboard.callbacks import AdminCB, CategoryTypeCB
 from states.states import NewCategoryStates as Steps
@@ -204,6 +205,34 @@ def register_categories(router, panel, cancel):
             "Категория добавлена."
         )
 
+    async def show_preview(message, state, description):
+        await state.update_data(description=description)
+        data = await state.get_data()
+        await message.answer(
+            "🎯 <b>Предпросмотр новой категории</b>\n\n"
+            f"{html.quote(data['name'])}\n"
+            f"<i>{html.quote(description or 'Без описания')}</i>\n\n"
+            "Проверьте, всё ли верно, и нажмите «Сохранить» или «Отменить».",
+            reply_markup=make_row_inline_keyboards([
+                ("✅ Сохранить", "save_category"),
+                ("❌ Отменить", "category_cancel"),
+            ]),
+        )
+
+    @router.callback_query(
+        Steps.description_category,
+        F.data == "save_category"
+    )
+    async def confirm_save(callback, state):
+        await callback.answer()
+        data = await state.get_data()
+        if "description" not in data:
+            return await prompt(callback.message, state, "description")
+        await save(callback.message, state, data["description"])
+
+
+
+
     @router.callback_query(
         Steps.description_category,
         F.data == "category_skip"
@@ -211,11 +240,10 @@ def register_categories(router, panel, cancel):
     async def skip(callback, state):
         await callback.answer()
 
-        await save(
+        await show_preview(
             callback.message,
             state,
-            None
-        )
+            None)
 
     @router.message(
         Steps.description_category,
@@ -231,14 +259,14 @@ def register_categories(router, panel, cancel):
                 "description"
             )
 
-        await save(message, state, value)
+        await show_preview(message, state, value)
 
     @router.callback_query(
         F.data.startswith(
             ("category_type:", "category_back:")
         )
         | F.data.in_(
-            {"category_skip", "category_cancel"}
+            {"category_skip", "category_cancel", "save_category"}
         )
     )
     async def expired(callback):

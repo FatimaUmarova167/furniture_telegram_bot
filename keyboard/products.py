@@ -1,29 +1,13 @@
-import html
-
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from keyboard.callbacks import FurnitureCB, PageCB
+from keyboard.callbacks import PageCB
 
 PAGE_SIZE = 3
 
 
-def build_products_keyboard(items, offset, category_id, page, total,
+def build_products_keyboard(category_id, page, total,
                             country="", kitchen_type="", back_data=""):
     buttons = []
-    for item in items:
-        label = html.unescape(item.description)
-        if len(label) > 60:
-            label = label[:57] + "…"
-        buttons.append([InlineKeyboardButton(
-            text=label,
-            callback_data=FurnitureCB(
-                furniture_id=item.id,
-                category_id=category_id,
-                page=page,
-                country=country,
-                kitchen_type=kitchen_type,
-            ).pack(),
-        )])
 
     nav_row = []
     if page > 0:
@@ -36,10 +20,7 @@ def build_products_keyboard(items, offset, category_id, page, total,
         ))
     nav_row.append(InlineKeyboardButton(
         text=f"{page + 1}/{(total - 1) // PAGE_SIZE + 1}",
-        callback_data=PageCB(
-            category_id=category_id, page=page,
-            country=country, kitchen_type=kitchen_type,
-        ).pack(),
+        callback_data="noop",
     ))
     if (page + 1) * PAGE_SIZE < total:
         nav_row.append(InlineKeyboardButton(
