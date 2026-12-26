@@ -1,7 +1,7 @@
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
 from database.crud import CrudFurniture
 from keyboard.callbacks import MenuCB
@@ -41,9 +41,18 @@ async def show_main_menu(message: Message, edit: bool = False) -> None:
         await message.answer(WELCOME_TEXT, reply_markup=keyboard)
 
 
+async def reset_menu_state(message: Message, state: FSMContext) -> None:
+    previous_state = await state.get_state()
+    await state.clear()
+    if previous_state is not None:
+        await message.answer(
+            "Действие отменено.", reply_markup=ReplyKeyboardRemove()
+        )
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
-    await state.clear()  # выходим из незаконченного добавления
+    await reset_menu_state(message, state)
     user = message.from_user
     if user is None:
         return
@@ -59,9 +68,10 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(MenuCB.filter(F.action == "main"))
-async def return_to_main(callback: CallbackQuery) -> None:
+async def return_to_main(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     if isinstance(callback.message, Message):
+        await reset_menu_state(callback.message, state)
         await show_main_menu(callback.message, edit=True)
 
 
