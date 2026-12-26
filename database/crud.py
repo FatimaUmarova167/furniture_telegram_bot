@@ -1,7 +1,7 @@
 import logging
 
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import selectinload
 
 from database.models import Category, Furniture, FurniturePhoto, User
@@ -20,9 +20,16 @@ class CrudFurniture:
                     telegram_id=telegram_id, username=username,
                     firstname=firstname, lastname=lastname,
                     is_admin=is_admin))
-            elif is_admin:
+                try:
+                    await session.commit()
+                    return
+                except IntegrityError:
+                    await session.rollback()
+                    user = await session.scalar(
+                        select(User).where(User.telegram_id == telegram_id))
+            if user is not None and is_admin and not user.is_admin:
                 user.is_admin = True
-            await session.commit()
+                await session.commit()
 
     async def is_admin(self, telegram_id):
         async with Session() as session:
