@@ -1,4 +1,4 @@
-from aiogram import Router, html
+from aiogram import F, Router, html
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import (
     CallbackQuery,
@@ -7,6 +7,7 @@ from aiogram.types import (
 )
 
 from database.crud import CrudFurniture
+from handlers.backend.card import send_card
 from keyboard.callbacks import CategoryCB, MenuCB, PageCB
 from keyboard.products import PAGE_SIZE, build_products_keyboard
 
@@ -16,7 +17,7 @@ crud = CrudFurniture()
 
 async def show_products(message, category_id,
                         country=None, kitchen_type=None, page=0):
-    """Показывает список товаров с пагинацией по PAGE_SIZE."""
+    """Показывает карточки товаров с пагинацией по PAGE_SIZE."""
     items = await crud.get_furniture_list(
         category_id, country=country, kitchen_type=kitchen_type)
 
@@ -47,29 +48,29 @@ async def show_products(message, category_id,
     start = page * PAGE_SIZE
     page_items = items[start:start + PAGE_SIZE]
 
-    lines = [
-        title,
-        f"📦 Показано {len(page_items)} из {total} товаров в категории",
-        "",
-    ]
-    for number, item in enumerate(page_items, start + 1):
-        desc = item.description
-        if desc.startswith("[") and "] " in desc:
-            desc = desc.split("] ", 1)[1]
-        lines.append(f"{number}. {desc}")
+    # Убираем кнопки у прошлого сообщения, чтобы не нажимали старые
+    try:
+        await message.edit_text(title)
+    except TelegramBadRequest:
+        pass
+
+    for item in page_items:
+        await send_card(message, item)
 
     keyboard = build_products_keyboard(
-        page_items, start, category_id, page, total,
+        category_id, page, total,
         country=country or "", kitchen_type=kitchen_type or "",
         back_data=back_data,
     )
+    await message.answer(
+        f"📦 Показано {len(page_items)} из {total} товаров в категории",
+        reply_markup=keyboard,
+    )
 
-    try:
-        await message.edit_text("\n".join(lines), reply_markup=keyboard)
-    except TelegramBadRequest as error:
-        # Повторное нажатие на номер страницы не должно слать список заново
-        if "message is not modified" not in str(error):
-            await message.answer("\n".join(lines), reply_markup=keyboard)
+
+@router.callback_query(F.data == "noop")
+async def current_page(callback: CallbackQuery):
+    await callback.answer()
 
 
 @router.callback_query(PageCB.filter())
