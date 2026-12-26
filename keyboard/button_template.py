@@ -7,7 +7,6 @@ from aiogram.types import (
 
 from keyboard.callbacks import AdminCB, CategoryTypeCB, MenuCB
 
-
 CATEGORY_TYPES = {
     "country": "По стране производства",
     "kitchen": "По типу кухни",

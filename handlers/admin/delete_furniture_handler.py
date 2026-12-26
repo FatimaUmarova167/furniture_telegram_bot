@@ -3,7 +3,6 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from database.crud import CrudFurniture
 from keyboard.callbacks import AdminCB
 from keyboard.delete_furniture import (
     PAGE_SIZE,
@@ -11,12 +10,13 @@ from keyboard.delete_furniture import (
     delete_categories_kb,
     delete_items_kb,
 )
+from services import Services
 from states.states import RemoveFurnitureStates
 from utils.formatting import COUNTRY_NAMES, split_kitchen_prefix
+
 from .admin_panel import panel
 
 router = Router(name="delete_furniture")
-crud = CrudFurniture()
 
 
 async def _show(callback: CallbackQuery, text: str, reply_markup=None) -> None:
@@ -28,13 +28,15 @@ async def _show(callback: CallbackQuery, text: str, reply_markup=None) -> None:
         await callback.message.answer(text, reply_markup=reply_markup)
 
 
-async def _categories_with_furniture():
-    counts = await crud.get_categories_with_furniture_count()
+async def _categories_with_furniture(services: Services):
+    counts = await services.catalog.get_categories_with_furniture_count()
     return [(category, count) for category, count in counts if count > 0]
 
 
-async def _show_categories(callback, state, header=None) -> None:
-    pairs = await _categories_with_furniture()
+async def _show_categories(
+    callback, state, services: Services, header=None
+) -> None:
+    pairs = await _categories_with_furniture(services)
     if not pairs:
         await state.clear()
         if isinstance(callback.message, Message):
@@ -53,11 +55,13 @@ async def _show_categories(callback, state, header=None) -> None:
     await _show(callback, text, delete_categories_kb(pairs))
 
 
-async def _show_items(callback, state, category, page: int) -> None:
-    items = await crud.get_furniture_list(category.id)
+async def _show_items(
+    callback, state, services: Services, category, page: int
+) -> None:
+    items = await services.catalog.get_furniture_list(category.id)
     if not items:
         await _show_categories(
-            callback, state, "В этой категории больше нет мебели."
+            callback, state, services, "В этой категории больше нет мебели."
         )
         return
 
@@ -83,10 +87,12 @@ async def _show_items(callback, state, category, page: int) -> None:
 
 
 @router.callback_query(AdminCB.filter(F.action == "delete_furniture"))
-async def start_delete(callback: CallbackQuery, state: FSMContext) -> None:
+async def start_delete(
+    callback: CallbackQuery, state: FSMContext, services: Services
+) -> None:
     await callback.answer()
     await state.clear()
-    await _show_categories(callback, state)
+    await _show_categories(callback, state, services)
 
 
 @router.callback_query(
@@ -97,14 +103,15 @@ async def choose_category(
     callback: CallbackQuery,
     callback_data: AdminCB,
     state: FSMContext,
+    services: Services,
 ) -> None:
-    category = await crud.get_category(callback_data.category_id)
+    category = await services.catalog.get_category(callback_data.category_id)
     if category is None:
         await callback.answer("Категория не найдена", show_alert=True)
-        await _show_categories(callback, state)
+        await _show_categories(callback, state, services)
         return
     await callback.answer()
-    await _show_items(callback, state, category, 0)
+    await _show_items(callback, state, services, category, 0)
 
 
 @router.callback_query(
@@ -115,18 +122,21 @@ async def turn_delete_page(
     callback: CallbackQuery,
     callback_data: AdminCB,
     state: FSMContext,
+    services: Services,
 ) -> None:
     data = await state.get_data()
     if callback_data.category_id != data.get("category_id"):
         await callback.answer("Эта кнопка уже неактуальна.", show_alert=True)
         return
-    category = await crud.get_category(data.get("category_id") or 0)
+    category = await services.catalog.get_category(
+        data.get("category_id") or 0
+    )
     if category is None:
         await callback.answer("Категория не найдена", show_alert=True)
-        await _show_categories(callback, state)
+        await _show_categories(callback, state, services)
         return
     await callback.answer()
-    await _show_items(callback, state, category, callback_data.page)
+    await _show_items(callback, state, services, category, callback_data.page)
 
 
 @router.callback_query(
@@ -137,14 +147,15 @@ async def choose_item(
     callback: CallbackQuery,
     callback_data: AdminCB,
     state: FSMContext,
+    services: Services,
 ) -> None:
     data = await state.get_data()
     category_id = data.get("category_id")
     if callback_data.category_id != category_id:
         await callback.answer("Эта кнопка уже неактуальна.", show_alert=True)
         return
-    category = await crud.get_category(category_id)
-    item = await crud.get_furniture(callback_data.furniture_id)
+    category = await services.catalog.get_category(category_id)
+    item = await services.catalog.get_furniture(callback_data.furniture_id)
 
     item_matches = (
         item is not None
@@ -154,13 +165,15 @@ async def choose_item(
     if not item_matches:
         await callback.answer("Мебель не найдена", show_alert=True)
         if category is not None:
-            await _show_items(callback, state, category, callback_data.page)
+            await _show_items(
+                callback, state, services, category, callback_data.page
+            )
         else:
-            await _show_categories(callback, state)
+            await _show_categories(callback, state, services)
         return
 
     await callback.answer()
-    photos = await crud.get_photos(item.id)
+    photos = await services.catalog.get_photos(item.id)
     _, description = split_kitchen_prefix(item.description)
     country = COUNTRY_NAMES.get(item.country_origin, "Не указана")
 
@@ -189,12 +202,15 @@ async def confirm_delete(
     callback: CallbackQuery,
     callback_data: AdminCB,
     state: FSMContext,
+    services: Services,
 ) -> None:
     data = await state.get_data()
     if callback_data.furniture_id != data.get("furniture_id"):
         await callback.answer("Эта кнопка уже неактуальна.", show_alert=True)
         return
-    deleted = await crud.delete_furniture(callback_data.furniture_id)
+    deleted = await services.catalog.delete_furniture(
+        callback_data.furniture_id
+    )
     result_text = (
         "✅ Мебель удалена."
         if deleted

@@ -4,13 +4,13 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, ReplyKeyboardRemove
 
-from database.crud import CrudFurniture
+from services import Services
 from states.states import NewFurnitureStates
 from utils.formatting import COUNTRY_TITLES, split_kitchen_prefix
+
 from .admin_panel import panel
 
 router = Router(name="new_furniture")
-crud = CrudFurniture()
 
 MAX_PHOTOS = 10
 CANCEL_WORDS = {"отменить", "отмена"}
@@ -53,6 +53,8 @@ async def handle_photo(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     photos: list[str] = list(data.get("photos", []))
     group_id = message.media_group_id
+    if not message.photo:
+        return
 
     if len(photos) >= MAX_PHOTOS:
         if group_id is None:
@@ -77,14 +79,15 @@ async def handle_photo(message: Message, state: FSMContext) -> None:
 
     notice_id = data.get("album_notice_id")
     if data.get("album_group_id") == group_id and notice_id is not None:
-        try:
-            await message.bot.edit_message_text(
-                chat_id=message.chat.id,
-                message_id=notice_id,
-                text=_photos_added_text(count, album=True),
-            )
-        except TelegramBadRequest:
-            pass
+        if message.bot is not None:
+            try:
+                await message.bot.edit_message_text(
+                    chat_id=message.chat.id,
+                    message_id=notice_id,
+                    text=_photos_added_text(count, album=True),
+                )
+            except TelegramBadRequest:
+                pass
         return
 
     notice = await message.answer(_photos_added_text(count, album=True))
@@ -99,7 +102,9 @@ async def handle_photo(message: Message, state: FSMContext) -> None:
     NewFurnitureStates.photos,
     F.text.casefold() == "завершить добавление",
 )
-async def finish_furniture_creation(message: Message, state: FSMContext) -> None:
+async def finish_furniture_creation(
+    message: Message, state: FSMContext, services: Services
+) -> None:
     data = await state.get_data()
     photos: list[str] = data.get("photos", [])
 
@@ -114,7 +119,7 @@ async def finish_furniture_creation(message: Message, state: FSMContext) -> None
     category_name = (data.get("category_name") or "").strip()
     country_code = (data.get("country_code") or "").strip()
 
-    furniture = await crud.create_furniture_with_photos(
+    furniture = await services.catalog.create_furniture_with_photos(
         description=description,
         category=category_name,
         country=country_code,

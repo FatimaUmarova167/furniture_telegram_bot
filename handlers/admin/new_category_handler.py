@@ -1,12 +1,11 @@
 import asyncio
 
 from aiogram import F, html
-from aiogram.filters import CommandStart, StateFilter
 from aiogram.dispatcher.event.bases import SkipHandler
+from aiogram.filters import CommandStart, StateFilter
 from aiogram.types import ReplyKeyboardRemove
 from sqlalchemy.exc import SQLAlchemyError
 
-from database.crud import CrudFurniture
 from keyboard.button_template import (
     CANCEL_TEXT,
     CATEGORY_TYPES,
@@ -15,10 +14,8 @@ from keyboard.button_template import (
     make_row_inline_keyboards,
 )
 from keyboard.callbacks import AdminCB, CategoryTypeCB
+from services import Services
 from states.states import NewCategoryStates as Steps
-
-
-crud = CrudFurniture()
 
 write_lock = asyncio.Lock()
 
@@ -162,7 +159,7 @@ def register_categories(router, panel, cancel):
 
         await prompt(callback.message, state, "description")
 
-    async def save(message, state, description):
+    async def save(message, state, description, services: Services):
         data = await state.get_data()
         name = data.get("name")
         kind = data.get("kind")
@@ -172,7 +169,7 @@ def register_categories(router, panel, cancel):
 
         try:
             async with write_lock:
-                await crud.add_category(
+                await services.catalog.add_category(
                     name=name,
                     category_type=kind,
                     description=description
@@ -215,12 +212,12 @@ def register_categories(router, panel, cancel):
         Steps.description_category,
         F.data == "save_category"
     )
-    async def confirm_save(callback, state):
+    async def confirm_save(callback, state, services: Services):
         await callback.answer()
         data = await state.get_data()
         if not data.get("preview_ready"):
             return await prompt(callback.message, state, "description")
-        await save(callback.message, state, data.get("description"))
+        await save(callback.message, state, data.get("description"), services)
 
     @router.callback_query(
         Steps.description_category,

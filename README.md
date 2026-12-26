@@ -7,7 +7,8 @@
 - Python 3.11+
 - aiogram 3
 - SQLAlchemy 2, SQLite
-- python-dotenv
+- Alembic
+- pydantic-settings (настройки из `.env`)
 
 ## Установка
 
@@ -66,6 +67,7 @@ INSTAGRAM_URL=https://www.instagram.com/example/
 
 - `ORDER_CONTACTS` — телефон для заказа.
 - `WHATSAPP_URL`, `TELEGRAM_URL`, `INSTAGRAM_URL` — ссылки для карточки товара и информационных экранов. Если ссылка не заполнена, бот покажет «не указан».
+- `DATABASE_URL` — необязательный адрес базы данных, например для Docker; по умолчанию используется `database.db` в корне проекта.
 
 5. Создать таблицы и заполнить начальные категории:
 
@@ -87,6 +89,28 @@ python main.py
 - `/start` — главное меню и регистрация пользователя
 - `/admin_panel` — панель администратора, доступна только администраторам
 
+## Проверки
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+mypy .
+pytest -q
+```
+
+Те же проверки запускаются в GitHub Actions (`.github/workflows/ci.yml`).
+
+## Запуск в Docker
+
+1. Создайте `.env` по примеру `.env.example` и заполните значения.
+2. Соберите и запустите контейнер:
+
+```bash
+docker compose up -d --build
+```
+
+База данных хранится в volume `bot_data` (`/data/database.db`), миграции и начальные категории применяются автоматически при старте.
+
 ## Структура проекта
 
 ```
@@ -94,11 +118,17 @@ furniture_telegram_bot/
 ├── handlers/
 │   ├── admin/      # админ-панель
 │   └── backend/    # основная логика бота
+├── services/       # сервисный слой и внедрение зависимостей
 ├── database/       # работа с БД
 ├── keyboard/       # клавиатуры и callback-и
-├── settings/       # конфигурация
+├── settings/       # конфигурация и логирование
 ├── states/         # состояния FSM
 ├── utils/          # вспомогательные утилиты
+├── tests/          # pytest-тесты
+├── .github/workflows/ci.yml
+├── Dockerfile
+├── docker-compose.yml
+├── pyproject.toml  # настройки ruff, mypy, pytest
 └── main.py         # точка входа
 ```
 

@@ -4,13 +4,12 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
-from database.crud import CrudFurniture
 from keyboard.callbacks import MenuCB
 from keyboard.main_menu import main_menu
-from settings.config import ADMIN_IDS
+from services import Services
+from settings.config import settings
 
 router = Router(name="start")
-crud = CrudFurniture()
 
 WELCOME_TEXT = (
     "🌟 <b>Добро пожаловать в наш мебельный бот!</b> 🌟\n\n"
@@ -32,8 +31,10 @@ WELCOME_TEXT = (
 )
 
 
-async def show_main_menu(message: Message, edit: bool = False) -> None:
-    categories = await crud.get_categories()
+async def show_main_menu(
+    message: Message, services: Services, edit: bool = False
+) -> None:
+    categories = await services.catalog.get_categories()
     keyboard = main_menu(categories)
 
     if edit and message.text is not None:
@@ -57,25 +58,29 @@ async def reset_menu_state(message: Message, state: FSMContext) -> None:
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, state: FSMContext) -> None:
+async def cmd_start(
+    message: Message, state: FSMContext, services: Services
+) -> None:
     await reset_menu_state(message, state)
     user = message.from_user
     if user is None:
         return
 
-    await crud.register_user(
+    await services.catalog.register_user(
         telegram_id=user.id,
         username=user.username,
         firstname=user.first_name,
         lastname=user.last_name,
-        is_admin=user.id in ADMIN_IDS,
+        is_admin=user.id in settings.admin_ids,
     )
-    await show_main_menu(message)
+    await show_main_menu(message, services)
 
 
 @router.callback_query(MenuCB.filter(F.action == "main"))
-async def return_to_main(callback: CallbackQuery, state: FSMContext) -> None:
+async def return_to_main(
+    callback: CallbackQuery, state: FSMContext, services: Services
+) -> None:
     await callback.answer()
     if isinstance(callback.message, Message):
         await reset_menu_state(callback.message, state)
-        await show_main_menu(callback.message, edit=True)
+        await show_main_menu(callback.message, services, edit=True)
