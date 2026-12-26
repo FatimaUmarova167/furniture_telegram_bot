@@ -1,4 +1,5 @@
-from aiogram import F, Router
+from aiogram import F, Router, html
+from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, ReplyKeyboardRemove
 
@@ -19,11 +20,8 @@ async def cancel_and_return_to_admin(message: Message, state: FSMContext) -> Non
         reply_markup=ReplyKeyboardRemove(),
     )
 
-    try:
-        from handlers.admin.admin_panel import show_admin_panel
-        await show_admin_panel(message, state)
-    except Exception:
-        pass
+    from handlers.admin.admin_panel import panel
+    await panel(message, state)
 
 
 @router.message(NewFurnitureStates.photos, F.photo)
@@ -136,15 +134,30 @@ async def send_success_summary(
     description: str,
     photos_count: int,
 ) -> None:
+    
+    kitchen = next(
+        (k for k in ("Прямая", "Угловая") if description.startswith(f"[{k}]")),
+        "Не указан",
+    )
+    country = {"RU": "🇷🇺 Россия", "TR": "🇹🇷 Турция"}.get(country_name, "Не указана")
     summary = (
-        "✅ <b>Мебель успешно добавлена!</b>\n\n"
-        f"📂 <b>Категория:</b> {category_name}\n"
-        f"🌍 <b>Страна:</b> {country_name}\n"
-        f"📝 <b>Описание:</b> {description}\n"
-        f"🖼 <b>Загружено фото:</b> {photos_count} шт."
+        "🎉 <b>Мебель успешно добавлена!</b>\n\n"
+        f"• Категория: {html.quote(category_name)}\n"
+        f"• Тип кухни: {kitchen}\n"
+        f"• Страна: {country}\n"
+        f"• Фотографий: {photos_count}\n\n"
+        f"📄 <b>Описание:</b>\n{description}"
     )
     await message.answer(
         summary,
         parse_mode="HTML",
         reply_markup=ReplyKeyboardRemove(),
+    )
+
+
+@router.message(NewFurnitureStates.photos, ~CommandStart())
+async def invalid_photo_input(message: Message) -> None:
+    await message.answer(
+        "⚠️ Отправьте фотографию (не файлом) или нажмите "
+        "«Завершить добавление» или «Отменить»."
     )
