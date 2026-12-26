@@ -1,7 +1,5 @@
-import html
-
-from aiogram import F, Router
-from aiogram.filters import StateFilter
+from aiogram import F, Router, html
+from aiogram.filters import CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
@@ -18,6 +16,7 @@ from keyboard.new_furniture import (
 from states.states import NewFurnitureStates
 
 router = Router(name="new_furniture_steps")
+router.message.filter(~CommandStart())  # /start не должен стать описанием
 crud = CrudFurniture()
 
 VALID_KITCHEN_TYPES = ("Прямая", "Угловая")
@@ -91,22 +90,13 @@ async def process_category(
             "Шаг 2. Выберите тип кухни:",
             reply_markup=get_kitchen_type_kb(category.id),
         )
-    elif category.type == "country":
+    else:
         await state.update_data(kitchen_type=None)
         await state.set_state(NewFurnitureStates.country)
         await callback.message.answer(
             f"Категория: <b>{html.quote(category.name)}</b>\n"
             "Шаг 2. Выберите страну производства:",
             reply_markup=get_country_kb(category.id),
-        )
-    else:
-        await state.update_data(country_name=None, kitchen_type=None)
-        await state.set_state(NewFurnitureStates.description)
-        await callback.message.answer(
-            f"Категория: <b>{html.quote(category.name)}</b>\n"
-            "Шаг 2. Введите описание мебели (название, размеры, материалы, цена — "
-            f"не пустое, до {MAX_DESCRIPTION_LENGTH} символов):",
-            reply_markup=get_cancel_kb(),
         )
 
 

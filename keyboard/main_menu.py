@@ -6,25 +6,37 @@ from keyboard.callbacks import (
 )
 
 
+CATEGORY_EMOJI = {
+    "Спальная мебель": "🛏",
+    "Кухонная мебель": "🍳",
+    "Мягкая мебель": "🛋",
+    "Столы и стулья": "📚",
+    "Тумбы и комоды": "📺",
+    "Кровати": "🛏",
+    "Матрасы": "🛏",
+    "Шкафы": "🚪",
+}
+
+
 def main_menu(categories) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     for category in categories:
         builder.button(
-            text=category.name,
+            text=f"{CATEGORY_EMOJI.get(category.name, '🪑')} {category.name}",
             callback_data=CategoryCB(category_id=category.id),
         )
 
     builder.button(
-        text="О компании / Контакты",
+        text="ℹ️ О компании / Контакты",
         callback_data=MenuCB(action="about"),
     )
     builder.button(
-        text="Сотрудничество",
+        text="🤝 Сотрудничество",
         callback_data=MenuCB(action="cooperation"),
     )
     builder.button(
-        text="Настройки бота",
+        text="⚙️ Настройки бота",
         callback_data=MenuCB(action="settings"),
     )
     builder.adjust(1)
@@ -34,11 +46,11 @@ def main_menu(categories) -> InlineKeyboardMarkup:
 def country_menu(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(
-        text="Россия",
+        text="🇷🇺 Россия",
         callback_data=CountryCB(category_id=category_id, country="RU"),
     )
     builder.button(
-        text="Турция",
+        text="🇹🇷 Турция",
         callback_data=CountryCB(category_id=category_id, country="TR"),
     )
     builder.button(text="⬅️ Назад", callback_data=MenuCB(action="main"))
@@ -48,9 +60,9 @@ def country_menu(category_id: int) -> InlineKeyboardMarkup:
 
 def kitchen_menu(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for kitchen_type in ("Прямая", "Угловая"):
+    for emoji, kitchen_type in (("📏", "Прямая"), ("📐", "Угловая")):
         builder.button(
-            text=kitchen_type,
+            text=f"{emoji} {kitchen_type}",
             callback_data=KitchenTypeCB(
                 category_id=category_id,
                 kitchen_type=kitchen_type,

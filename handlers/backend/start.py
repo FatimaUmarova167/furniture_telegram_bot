@@ -1,5 +1,6 @@
 from aiogram import F, Router
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from database.crud import CrudFurniture
@@ -11,8 +12,22 @@ router = Router(name="start")
 crud = CrudFurniture()
 
 WELCOME_TEXT = (
-    "👋 <b>Добро пожаловать в мебельный каталог!</b>\n\n"
-    "🛋️ Выберите интересующую вас категорию."
+    "🌟 <b>Добро пожаловать в наш мебельный бот!</b> 🌟\n\n"
+    "🛋 Здесь вы найдёте стильную и качественную мебель для любого интерьера.\n\n"
+    "📂 <b>Наш каталог включает:</b>\n"
+    "• Спальни и матрасы\n"
+    "• Кухонные гарнитуры\n"
+    "• Мягкую мебель\n"
+    "• Столы и стулья\n"
+    "• Тумбы и комоды\n"
+    "• Шкафы-купе и гардеробные\n\n"
+    "🛒 <b>Как сделать заказ:</b>\n"
+    "1. Выберите категорию мебели\n"
+    "2. Просмотрите модели\n"
+    "3. Свяжитесь с нами для заказа\n\n"
+    "💬 <i>Для оформления заказа потребуется ваше имя и номер телефона</i>\n"
+    "🔄 <i>В любой момент можно вернуться в главное меню</i>\n\n"
+    "👇 <b>Выберите категорию из меню ниже:</b>"
 )
 
 
@@ -27,7 +42,8 @@ async def show_main_menu(message: Message, edit: bool = False) -> None:
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message) -> None:
+async def cmd_start(message: Message, state: FSMContext) -> None:
+    await state.clear()  # выходим из незаконченного добавления
     user = message.from_user
     if user is None:
         return

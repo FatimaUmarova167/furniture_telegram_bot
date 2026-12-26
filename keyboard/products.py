@@ -1,15 +1,17 @@
+import html
+
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from keyboard.callbacks import CategoryCB, FurnitureCB, PageCB
+from keyboard.callbacks import FurnitureCB, PageCB
 
-PAGE_SIZE = 5
+PAGE_SIZE = 3
 
 
 def build_products_keyboard(items, offset, category_id, page, total,
-                            country="", kitchen_type=""):
+                            country="", kitchen_type="", back_data=""):
     buttons = []
     for item in items:
-        label = item.description
+        label = html.unescape(item.description)
         if len(label) > 60:
             label = label[:57] + "…"
         buttons.append([InlineKeyboardButton(
@@ -51,7 +53,7 @@ def build_products_keyboard(items, offset, category_id, page, total,
 
     buttons.append([InlineKeyboardButton(
         text="⬅️ Назад",
-        callback_data=CategoryCB(category_id=category_id).pack(),
+        callback_data=back_data,
     )])
 
     return InlineKeyboardMarkup(inline_keyboard=buttons)

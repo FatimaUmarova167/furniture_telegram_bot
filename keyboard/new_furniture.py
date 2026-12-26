@@ -18,11 +18,11 @@ def get_categories_kb(categories) -> InlineKeyboardMarkup:
 def get_kitchen_type_kb(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(
-        text="Прямая",
+        text="📏 Прямая",
         callback_data=KitchenTypeCB(category_id=category_id, kitchen_type="Прямая"),
     )
     builder.button(
-        text="Угловая",
+        text="📐 Угловая",
         callback_data=KitchenTypeCB(category_id=category_id, kitchen_type="Угловая"),
     )
     builder.adjust(2)
@@ -32,11 +32,11 @@ def get_kitchen_type_kb(category_id: int) -> InlineKeyboardMarkup:
 def get_country_kb(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(
-        text="Россия (RU)",
+        text="🇷🇺 Россия",
         callback_data=CountryCB(category_id=category_id, country="RU"),
     )
     builder.button(
-        text="Турция (TR)",
+        text="🇹🇷 Турция",
         callback_data=CountryCB(category_id=category_id, country="TR"),
     )
     builder.adjust(2)
