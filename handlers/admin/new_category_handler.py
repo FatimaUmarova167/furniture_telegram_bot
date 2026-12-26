@@ -39,12 +39,10 @@ async def prompt(message, state, step):
         ),
     }[step]
 
+    if step == "description":
+        await state.update_data(preview_ready=False)
     await state.set_state(target)
-
-    await message.answer(
-        text,
-        reply_markup=category_kb(step)
-    )
+    await message.answer(text, reply_markup=category_kb(step))
 
 
 def register_categories(router, panel, cancel):
@@ -65,7 +63,7 @@ def register_categories(router, panel, cancel):
 
     @router.message(
         StateFilter(Steps),
-        F.text == CANCEL_TEXT
+        F.text.casefold() == CANCEL_TEXT.casefold()
     )
     async def cancel_by_text(message, state):
         await cancel(message, state)
@@ -123,9 +121,7 @@ def register_categories(router, panel, cancel):
         ~CommandStart()
     )
     async def name(message, state):
-        value = " ".join(
-            (message.text or "").split()
-        )
+        value = " ".join((message.text or "").split())
 
         if not value or value.startswith("/"):
             return await prompt(message, state, "name")
@@ -151,11 +147,7 @@ def register_categories(router, panel, cancel):
         Steps.type_category,
         CategoryTypeCB.filter()
     )
-    async def choose(
-        callback,
-        state,
-        callback_data: CategoryTypeCB
-    ):
+    async def choose(callback, state, callback_data: CategoryTypeCB):
         kind = callback_data.category_type
 
         if kind not in CATEGORY_TYPES:
@@ -168,20 +160,21 @@ def register_categories(router, panel, cancel):
 
         await state.update_data(kind=kind)
 
-        await prompt(
-            callback.message,
-            state,
-            "description"
-        )
+        await prompt(callback.message, state, "description")
 
     async def save(message, state, description):
         data = await state.get_data()
+        name = data.get("name")
+        kind = data.get("kind")
+
+        if not name or not kind:
+            return await panel(message, state)
 
         try:
             async with write_lock:
                 await crud.add_category(
-                    name=data["name"],
-                    category_type=data["kind"],
+                    name=name,
+                    category_type=kind,
                     description=description
                 )
 
@@ -199,14 +192,13 @@ def register_categories(router, panel, cancel):
                 reply_markup=category_kb("description"),
             )
 
-        await panel(
-            message,
-            state,
-            "Категория добавлена."
-        )
+        await panel(message, state, "Категория добавлена.")
 
     async def show_preview(message, state, description):
-        await state.update_data(description=description)
+        await state.update_data(
+            description=description,
+            preview_ready=True,
+        )
         data = await state.get_data()
         await message.answer(
             "🎯 <b>Предпросмотр новой категории</b>\n\n"
@@ -226,12 +218,9 @@ def register_categories(router, panel, cancel):
     async def confirm_save(callback, state):
         await callback.answer()
         data = await state.get_data()
-        if "description" not in data:
+        if not data.get("preview_ready"):
             return await prompt(callback.message, state, "description")
-        await save(callback.message, state, data["description"])
-
-
-
+        await save(callback.message, state, data.get("description"))
 
     @router.callback_query(
         Steps.description_category,
@@ -239,11 +228,7 @@ def register_categories(router, panel, cancel):
     )
     async def skip(callback, state):
         await callback.answer()
-
-        await show_preview(
-            callback.message,
-            state,
-            None)
+        await show_preview(callback.message, state, None)
 
     @router.message(
         Steps.description_category,
@@ -253,11 +238,7 @@ def register_categories(router, panel, cancel):
         value = (message.text or "").strip()
 
         if not value or value.startswith("/"):
-            return await prompt(
-                message,
-                state,
-                "description"
-            )
+            return await prompt(message, state, "description")
 
         await show_preview(message, state, value)
 
@@ -270,6 +251,4 @@ def register_categories(router, panel, cancel):
         )
     )
     async def expired(callback):
-        await callback.answer(
-            "Эта кнопка уже неактуальна."
-        )
+        await callback.answer("Эта кнопка уже неактуальна.")

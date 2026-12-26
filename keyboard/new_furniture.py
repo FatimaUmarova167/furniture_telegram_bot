@@ -2,6 +2,7 @@ from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMar
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from keyboard.callbacks import AdminCB, CategoryCB, CountryCB, KitchenTypeCB
+from utils.formatting import COUNTRY_TITLES, KITCHEN_EMOJI, KITCHEN_TYPES
 
 
 def get_categories_kb(categories) -> InlineKeyboardMarkup:
@@ -17,28 +18,24 @@ def get_categories_kb(categories) -> InlineKeyboardMarkup:
 
 def get_kitchen_type_kb(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(
-        text="📏 Прямая",
-        callback_data=KitchenTypeCB(category_id=category_id, kitchen_type="Прямая"),
-    )
-    builder.button(
-        text="📐 Угловая",
-        callback_data=KitchenTypeCB(category_id=category_id, kitchen_type="Угловая"),
-    )
+    for kitchen_type in KITCHEN_TYPES:
+        builder.button(
+            text=f"{KITCHEN_EMOJI[kitchen_type]} {kitchen_type}",
+            callback_data=KitchenTypeCB(
+                category_id=category_id, kitchen_type=kitchen_type
+            ),
+        )
     builder.adjust(2)
     return builder.as_markup()
 
 
 def get_country_kb(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(
-        text="🇷🇺 Россия",
-        callback_data=CountryCB(category_id=category_id, country="RU"),
-    )
-    builder.button(
-        text="🇹🇷 Турция",
-        callback_data=CountryCB(category_id=category_id, country="TR"),
-    )
+    for code, title in COUNTRY_TITLES.items():
+        builder.button(
+            text=title,
+            callback_data=CountryCB(category_id=category_id, country=code),
+        )
     builder.adjust(2)
     return builder.as_markup()
 
@@ -64,6 +61,6 @@ def get_admin_return_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(
         text="⬅️ В админ-панель",
-        callback_data=AdminCB(action="menu", category_id=0, furniture_id=0),
+        callback_data=AdminCB(action="menu"),
     )
     return builder.as_markup()

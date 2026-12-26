@@ -1,14 +1,23 @@
 from aiogram import Router, html
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 
 from database.crud import CrudFurniture
 from handlers.backend.products import show_products
 from keyboard.callbacks import CategoryCB, CountryCB, KitchenTypeCB
 from keyboard.main_menu import country_menu, kitchen_menu
+from utils.formatting import COUNTRY_NAMES, KITCHEN_TYPES
 
 
 router = Router(name="categories")
 crud = CrudFurniture()
+
+
+async def _edit(callback: CallbackQuery, text: str, reply_markup) -> None:
+    try:
+        await callback.message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest:
+        pass
 
 
 @router.callback_query(CategoryCB.filter())
@@ -29,26 +38,34 @@ async def select_category(
 
     if category.type == "country":
         await callback.answer()
-        await callback.message.edit_text(
+        await _edit(
+            callback,
             f"<b>{name}</b>\nВыберите страну производства:",
-            reply_markup=country_menu(category.id),
+            country_menu(category.id),
         )
     elif category.type == "kitchen":
         await callback.answer()
-        await callback.message.edit_text(
+        await _edit(
+            callback,
             f"<b>{name}</b>\nВыберите тип кухни:",
-            reply_markup=kitchen_menu(category.id),
+            kitchen_menu(category.id),
         )
     else:
         await callback.answer()
-        await show_products(callback.message, callback_data.category_id) 
+        await show_products(callback.message, callback_data.category_id)
 
 
 @router.callback_query(CountryCB.filter())
-async def select_country(callback: CallbackQuery, callback_data: CountryCB) -> None:
+async def select_country(
+    callback: CallbackQuery, callback_data: CountryCB
+) -> None:
+    if callback_data.country not in COUNTRY_NAMES:
+        await callback.answer("Неверная страна", show_alert=True)
+        return
     await callback.answer()
     await show_products(
-        callback.message, callback_data.category_id,
+        callback.message,
+        callback_data.category_id,
         country=callback_data.country or None,
     )
 
@@ -57,8 +74,12 @@ async def select_country(callback: CallbackQuery, callback_data: CountryCB) -> N
 async def select_kitchen_type(
     callback: CallbackQuery, callback_data: KitchenTypeCB
 ) -> None:
+    if callback_data.kitchen_type not in KITCHEN_TYPES:
+        await callback.answer("Неверный тип кухни", show_alert=True)
+        return
     await callback.answer()
     await show_products(
-        callback.message, callback_data.category_id,
+        callback.message,
+        callback_data.category_id,
         kitchen_type=callback_data.kitchen_type or None,
     )

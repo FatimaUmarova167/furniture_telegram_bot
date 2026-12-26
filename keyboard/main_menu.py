@@ -2,8 +2,12 @@ from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from keyboard.callbacks import (
-    MenuCB, CategoryCB, CountryCB, KitchenTypeCB,
+    CategoryCB,
+    CountryCB,
+    KitchenTypeCB,
+    MenuCB,
 )
+from utils.formatting import COUNTRY_TITLES, KITCHEN_EMOJI, KITCHEN_TYPES
 
 
 CATEGORY_EMOJI = {
@@ -45,14 +49,11 @@ def main_menu(categories) -> InlineKeyboardMarkup:
 
 def country_menu(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(
-        text="🇷🇺 Россия",
-        callback_data=CountryCB(category_id=category_id, country="RU"),
-    )
-    builder.button(
-        text="🇹🇷 Турция",
-        callback_data=CountryCB(category_id=category_id, country="TR"),
-    )
+    for code, title in COUNTRY_TITLES.items():
+        builder.button(
+            text=title,
+            callback_data=CountryCB(category_id=category_id, country=code),
+        )
     builder.button(text="⬅️ Назад", callback_data=MenuCB(action="main"))
     builder.adjust(1)
     return builder.as_markup()
@@ -60,9 +61,9 @@ def country_menu(category_id: int) -> InlineKeyboardMarkup:
 
 def kitchen_menu(category_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for emoji, kitchen_type in (("📏", "Прямая"), ("📐", "Угловая")):
+    for kitchen_type in KITCHEN_TYPES:
         builder.button(
-            text=f"{emoji} {kitchen_type}",
+            text=f"{KITCHEN_EMOJI[kitchen_type]} {kitchen_type}",
             callback_data=KitchenTypeCB(
                 category_id=category_id,
                 kitchen_type=kitchen_type,
@@ -70,10 +71,4 @@ def kitchen_menu(category_id: int) -> InlineKeyboardMarkup:
         )
     builder.button(text="⬅️ Назад", callback_data=MenuCB(action="main"))
     builder.adjust(1)
-    return builder.as_markup()
-
-
-def back_menu() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text="⬅️ Назад", callback_data=MenuCB(action="main"))
     return builder.as_markup()

@@ -1,4 +1,5 @@
 from aiogram import F, Router, html
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
@@ -14,13 +15,13 @@ from keyboard.new_furniture import (
     get_photos_kb,
 )
 from states.states import NewFurnitureStates
+from utils.formatting import COUNTRY_NAMES, KITCHEN_TYPES
+from .admin_panel import panel
 
 router = Router(name="new_furniture_steps")
 router.message.filter(~CommandStart())  # /start не должен стать описанием
 crud = CrudFurniture()
 
-VALID_KITCHEN_TYPES = ("Прямая", "Угловая")
-VALID_COUNTRIES = ("RU", "TR")
 MAX_DESCRIPTION_LENGTH = 800
 
 
@@ -54,7 +55,7 @@ async def start_add_furniture(callback: CallbackQuery, state: FSMContext) -> Non
         NewFurnitureStates.country,
         NewFurnitureStates.description,
     ),
-    F.text == "Отменить",
+    F.text.casefold() == "отменить",
 )
 async def cancel_add_furniture(message: Message, state: FSMContext) -> None:
     await state.clear()
@@ -62,10 +63,7 @@ async def cancel_add_furniture(message: Message, state: FSMContext) -> None:
         "Добавление мебели отменено.",
         reply_markup=ReplyKeyboardRemove(),
     )
-    await message.answer(
-        "Вернуться в панель администратора:",
-        reply_markup=get_admin_return_kb(),
-    )
+    await panel(message, state)
 
 
 @router.callback_query(NewFurnitureStates.category, CategoryCB.filter())
@@ -77,13 +75,22 @@ async def process_category(
     await callback.answer()
     category = await crud.get_category(callback_data.category_id)
     if category is None:
-        await callback.message.answer("Категория не найдена. Выберите категорию из списка.")
+        await callback.message.answer(
+            "Категория не найдена. Выберите категорию из списка."
+        )
         return
 
-    await state.update_data(category_name=category.name)
+    await state.update_data(category_name=category.name, kitchen_type=None)
+
+    try:
+        await callback.message.edit_text(
+            f"Категория выбрана: <b>{html.quote(category.name)}</b>"
+        )
+    except TelegramBadRequest:
+        pass
 
     if category.type == "kitchen":
-        await state.update_data(country_name="RU")
+        await state.update_data(country_code="RU")
         await state.set_state(NewFurnitureStates.kitchen_type)
         await callback.message.answer(
             f"Категория: <b>{html.quote(category.name)}</b>\n"
@@ -91,7 +98,7 @@ async def process_category(
             reply_markup=get_kitchen_type_kb(category.id),
         )
     else:
-        await state.update_data(kitchen_type=None)
+        await state.update_data(country_code=None)
         await state.set_state(NewFurnitureStates.country)
         await callback.message.answer(
             f"Категория: <b>{html.quote(category.name)}</b>\n"
@@ -109,19 +116,29 @@ async def invalid_category_input(message: Message) -> None:
     )
 
 
-@router.callback_query(NewFurnitureStates.kitchen_type, KitchenTypeCB.filter())
+@router.callback_query(
+    NewFurnitureStates.kitchen_type, KitchenTypeCB.filter()
+)
 async def process_kitchen_type(
     callback: CallbackQuery,
     callback_data: KitchenTypeCB,
     state: FSMContext,
 ) -> None:
     await callback.answer()
-    if callback_data.kitchen_type not in VALID_KITCHEN_TYPES:
-        await callback.message.answer("Неверный тип кухни. Выберите «Прямая» или «Угловая».")
+    if callback_data.kitchen_type not in KITCHEN_TYPES:
+        await callback.message.answer(
+            "Неверный тип кухни. Выберите «Прямая» или «Угловая»."
+        )
         return
 
     await state.update_data(kitchen_type=callback_data.kitchen_type)
     await state.set_state(NewFurnitureStates.description)
+    try:
+        await callback.message.edit_text(
+            f"Тип кухни выбран: <b>{html.quote(callback_data.kitchen_type)}</b>"
+        )
+    except TelegramBadRequest:
+        pass
     await callback.message.answer(
         f"Тип кухни: <b>{html.quote(callback_data.kitchen_type)}</b>\n"
         "Шаг 3. Введите описание мебели (название, размеры, материалы, цена — "
@@ -146,14 +163,26 @@ async def process_country(
     state: FSMContext,
 ) -> None:
     await callback.answer()
-    if callback_data.country not in VALID_COUNTRIES:
-        await callback.message.answer("Неверная страна. Выберите Россию или Турцию.")
+    if callback_data.country not in COUNTRY_NAMES:
+        await callback.message.answer(
+            "Неверная страна. Выберите Россию или Турцию."
+        )
         return
 
-    await state.update_data(country_name=callback_data.country, kitchen_type=None)
+    await state.update_data(
+        country_code=callback_data.country,
+        kitchen_type=None,
+    )
     await state.set_state(NewFurnitureStates.description)
+    country_title = COUNTRY_NAMES[callback_data.country]
+    try:
+        await callback.message.edit_text(
+            f"Страна выбрана: <b>{html.quote(country_title)}</b>"
+        )
+    except TelegramBadRequest:
+        pass
     await callback.message.answer(
-        f"Страна производства: <b>{html.quote(callback_data.country)}</b>\n"
+        f"Страна производства: <b>{html.quote(country_title)}</b>\n"
         "Шаг 3. Введите описание мебели (название, размеры, материалы, цена — "
         f"не пустое, до {MAX_DESCRIPTION_LENGTH} символов):",
         reply_markup=get_cancel_kb(),
@@ -181,25 +210,19 @@ async def process_description(message: Message, state: FSMContext) -> None:
 
     data = await state.get_data()
     kitchen_type = data.get("kitchen_type")
-    escaped_text = html.quote(raw_text)
+    full_description = (
+        f"[{kitchen_type}] {raw_text}" if kitchen_type else raw_text
+    )
 
-    if kitchen_type:
-        full_description = f"[{kitchen_type}] {escaped_text}"
-    else:
-        full_description = escaped_text
-
-    if len(full_description) > MAX_DESCRIPTION_LENGTH:
+    if len(raw_text) > MAX_DESCRIPTION_LENGTH:
         await message.answer(
-            f"Описание слишком длинное ({len(full_description)} символов). "
+            f"Описание слишком длинное ({len(raw_text)} символов). "
             f"Максимум — {MAX_DESCRIPTION_LENGTH} символов. Сократите текст и отправьте снова:",
             reply_markup=get_cancel_kb(),
         )
         return
 
-    await state.update_data(
-        description_new_furniture=full_description,
-        photos=[],
-    )
+    await state.update_data(description=full_description, photos=[])
     await state.set_state(NewFurnitureStates.photos)
     await message.answer(
         "Описание сохранено.\n"

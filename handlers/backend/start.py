@@ -1,4 +1,5 @@
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
@@ -36,9 +37,14 @@ async def show_main_menu(message: Message, edit: bool = False) -> None:
     keyboard = main_menu(categories)
 
     if edit and message.text is not None:
-        await message.edit_text(WELCOME_TEXT, reply_markup=keyboard)
-    else:
-        await message.answer(WELCOME_TEXT, reply_markup=keyboard)
+        if message.text == WELCOME_TEXT:
+            return
+        try:
+            await message.edit_text(WELCOME_TEXT, reply_markup=keyboard)
+            return
+        except TelegramBadRequest:
+            pass
+    await message.answer(WELCOME_TEXT, reply_markup=keyboard)
 
 
 async def reset_menu_state(message: Message, state: FSMContext) -> None:
@@ -73,11 +79,3 @@ async def return_to_main(callback: CallbackQuery, state: FSMContext) -> None:
     if isinstance(callback.message, Message):
         await reset_menu_state(callback.message, state)
         await show_main_menu(callback.message, edit=True)
-
-
-@router.callback_query(
-    MenuCB.filter(F.action == "settings"),
-    ~F.from_user.id.in_(ADMIN_IDS),
-)
-async def deny_settings(callback: CallbackQuery) -> None:
-    await callback.answer("Доступ закрыт", show_alert=True)

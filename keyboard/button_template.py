@@ -1,10 +1,11 @@
-from keyboard.callbacks import AdminCB, MenuCB, CategoryTypeCB
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
+
+from keyboard.callbacks import AdminCB, CategoryTypeCB, MenuCB
 
 
 CATEGORY_TYPES = {
@@ -15,18 +16,16 @@ CATEGORY_TYPES = {
 
 
 def make_row_inline_keyboards(buttons):
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=text, callback_data=data)]
-        for text, data in buttons
-    ])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=text, callback_data=data)]
+            for text, data in buttons
+        ]
+    )
 
 
 def admin_action(action):
-    return AdminCB(
-        action=action,
-        category_id=0,
-        furniture_id=0
-    ).pack()
+    return AdminCB(action=action).pack()
 
 
 admin_kb = make_row_inline_keyboards([
@@ -41,9 +40,7 @@ CANCEL_TEXT = "Отменить"
 
 
 category_cancel_kb = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text=CANCEL_TEXT)]
-    ],
+    keyboard=[[KeyboardButton(text=CANCEL_TEXT)]],
     resize_keyboard=True,
     one_time_keyboard=False,
 )
@@ -57,11 +54,8 @@ def category_kb(step):
             (label, CategoryTypeCB(category_type=key).pack())
             for key, label in CATEGORY_TYPES.items()
         ]
-
     elif step == "description":
-        buttons = [
-            ("Пропустить", "category_skip")
-        ]
+        buttons = [("Пропустить", "category_skip")]
 
     buttons.append(("Назад", f"category_back:{step}"))
 
