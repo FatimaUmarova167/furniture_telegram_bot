@@ -4,7 +4,8 @@ from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
 from keyboard.button_template import admin_kb
 from keyboard.callbacks import AdminCB, MenuCB
-from settings.config import ADMIN_IDS
+from settings.config import settings
+
 from .new_category_handler import register_categories
 
 router = Router(name="admin_panel")
@@ -13,7 +14,7 @@ ADMIN_PANEL_TEXT = "Панель администратора"
 
 
 async def guard(handler, event, data):
-    if event.from_user and event.from_user.id in ADMIN_IDS:
+    if event.from_user and event.from_user.id in settings.admin_ids:
         return await handler(event, data)
     if isinstance(event, CallbackQuery):
         return await event.answer("Доступ запрещен.", show_alert=True)
@@ -42,9 +43,10 @@ async def open_panel(message: Message, state):
 
 @router.callback_query(MenuCB.filter(F.action == "settings"))
 @router.callback_query(AdminCB.filter(F.action == "menu"))
-async def settings(callback: CallbackQuery, state):
+async def settings_callback(callback: CallbackQuery, state):
     await callback.answer()
-    await panel(callback.message, state)
+    if isinstance(callback.message, Message):
+        await panel(callback.message, state)
 
 
 async def cancel(message: Message, state, text: str = "Добавление отменено."):

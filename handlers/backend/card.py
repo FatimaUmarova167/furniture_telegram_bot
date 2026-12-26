@@ -6,12 +6,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InputMediaPhoto, Message
 
 from database.models import Furniture
-from settings.config import (
-    INSTAGRAM_URL,
-    ORDER_CONTACTS,
-    TELEGRAM_URL,
-    WHATSAPP_URL,
-)
+from settings.config import settings
 from utils.formatting import COUNTRY_NAMES, KITCHEN_EMOJI, split_kitchen_prefix
 
 
@@ -31,7 +26,7 @@ async def send_card(message: Message, item: Furniture) -> None:
             media = [
                 InputMediaPhoto(media=photo.file_id) for photo in photos
             ]
-            await message.answer_media_group(media=media)
+            await message.answer_media_group(media=media)  # type: ignore[arg-type]
     except TelegramBadRequest:
         logging.warning(
             "Не удалось отправить фото товара %s", item.id, exc_info=True
@@ -59,9 +54,12 @@ async def send_card(message: Message, item: Furniture) -> None:
         f"🌍 <b>Страна:</b> {country}\n"
         f"📅 <b>Дата добавления:</b> {date}\n\n"
         f"📞 <b>Для заказа:</b> "
-        f"{html.quote(ORDER_CONTACTS) or 'Не указаны'}\n"
-        f"💬 <b>WhatsApp:</b> {_link(WHATSAPP_URL, 'Написать')}\n"
-        f"✈️ <b>Telegram:</b> {_link(TELEGRAM_URL, 'Написать')}\n"
-        f"📸 <b>Instagram:</b> {_link(INSTAGRAM_URL, 'Открыть профиль')}"
+        f"{html.quote(settings.order_contacts) or 'Не указаны'}\n"
+        f"💬 <b>WhatsApp:</b> "
+        f"{_link(settings.whatsapp_url, 'Написать')}\n"
+        f"✈️ <b>Telegram:</b> "
+        f"{_link(settings.telegram_url, 'Написать')}\n"
+        f"📸 <b>Instagram:</b> "
+        f"{_link(settings.instagram_url, 'Открыть профиль')}"
     )
     await message.answer(text)

@@ -9,7 +9,6 @@ from keyboard.callbacks import (
 )
 from utils.formatting import COUNTRY_TITLES, KITCHEN_EMOJI, KITCHEN_TYPES
 
-
 CATEGORY_EMOJI = {
     "Спальная мебель": "🛏",
     "Кухонная мебель": "🍳",

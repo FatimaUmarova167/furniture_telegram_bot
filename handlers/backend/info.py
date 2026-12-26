@@ -10,12 +10,7 @@ from aiogram.types import (
 )
 
 from keyboard.callbacks import MenuCB
-from settings.config import (
-    INSTAGRAM_URL,
-    ORDER_CONTACTS,
-    TELEGRAM_URL,
-    WHATSAPP_URL,
-)
+from settings.config import settings
 
 router = Router(name="info")
 
@@ -28,19 +23,22 @@ def _link(url: str, label: str) -> str:
 
 def _contacts_block() -> str:
     lines = []
-    if ORDER_CONTACTS:
-        lines.append(f"📞 Телефон: {html.quote(ORDER_CONTACTS)}")
-    if WHATSAPP_URL:
+    if settings.order_contacts:
+        lines.append(f"📞 Телефон: {html.quote(settings.order_contacts)}")
+    if settings.whatsapp_url:
         lines.append(
-            f"💬 WhatsApp: {_link(WHATSAPP_URL, 'Написать в WhatsApp')}"
+            f"💬 WhatsApp: "
+            f"{_link(settings.whatsapp_url, 'Написать в WhatsApp')}"
         )
-    if TELEGRAM_URL:
+    if settings.telegram_url:
         lines.append(
-            f"✈️ Telegram: {_link(TELEGRAM_URL, 'Написать в Telegram')}"
+            f"✈️ Telegram: "
+            f"{_link(settings.telegram_url, 'Написать в Telegram')}"
         )
-    if INSTAGRAM_URL:
+    if settings.instagram_url:
         lines.append(
-            f"📸 Instagram: {_link(INSTAGRAM_URL, 'Открыть профиль')}"
+            f"📸 Instagram: "
+            f"{_link(settings.instagram_url, 'Открыть профиль')}"
         )
     return "\n".join(lines) if lines else "Контакты для связи уточняются."
 

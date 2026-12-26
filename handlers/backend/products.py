@@ -6,22 +6,28 @@ from aiogram.types import (
     InlineKeyboardMarkup,
 )
 
-from database.crud import CrudFurniture
 from handlers.backend.card import send_card
 from keyboard.callbacks import CategoryCB, MenuCB, PageCB
 from keyboard.products import PAGE_SIZE, build_products_keyboard
+from services import Services
 
 router = Router(name="products")
-crud = CrudFurniture()
 
 
-async def show_products(message, category_id,
-                        country=None, kitchen_type=None, page=0):
+async def show_products(
+    message,
+    category_id,
+    services: Services,
+    country=None,
+    kitchen_type=None,
+    page=0,
+):
     """Показывает карточки товаров с пагинацией по PAGE_SIZE."""
-    items = await crud.get_furniture_list(
-        category_id, country=country, kitchen_type=kitchen_type)
+    items = await services.catalog.get_furniture_list(
+        category_id, country=country, kitchen_type=kitchen_type
+    )
 
-    category = await crud.get_category(category_id)
+    category = await services.catalog.get_category(category_id)
     title = html.bold(html.quote(category.name)) if category else "Товары"
 
     # Без подкатегорий «Назад» ведёт в главное меню
@@ -31,12 +37,20 @@ async def show_products(message, category_id,
         back_data = CategoryCB(category_id=category_id).pack()
 
     if not items:
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="⬅️ Назад", callback_data=back_data)]])
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="⬅️ Назад", callback_data=back_data
+                    )
+                ]
+            ]
+        )
         try:
             await message.edit_text(
                 f"{title}\n\n📭 В этой категории пока нет товаров.",
-                reply_markup=keyboard)
+                reply_markup=keyboard,
+            )
         except TelegramBadRequest:
             pass
         return
@@ -58,8 +72,11 @@ async def show_products(message, category_id,
         await send_card(message, item)
 
     keyboard = build_products_keyboard(
-        category_id, page, total,
-        country=country or "", kitchen_type=kitchen_type or "",
+        category_id,
+        page,
+        total,
+        country=country or "",
+        kitchen_type=kitchen_type or "",
         back_data=back_data,
     )
     await message.answer(
@@ -74,11 +91,16 @@ async def current_page(callback: CallbackQuery):
 
 
 @router.callback_query(PageCB.filter())
-async def turn_page(callback: CallbackQuery, callback_data: PageCB):
+async def turn_page(
+    callback: CallbackQuery,
+    callback_data: PageCB,
+    services: Services,
+):
     await callback.answer()
     await show_products(
         callback.message,
         callback_data.category_id,
+        services,
         country=callback_data.country or None,
         kitchen_type=callback_data.kitchen_type or None,
         page=callback_data.page,

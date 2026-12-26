@@ -7,18 +7,22 @@ from aiogram.enums import ParseMode
 
 from handlers.admin import admin_router
 from handlers.backend import user_router
-from settings.config import BOT_TOKEN
+from settings.config import settings
+from settings.logging import setup_logging
 
 
 async def main() -> None:
-    if not BOT_TOKEN:
+    if not settings.bot_token:
         raise RuntimeError("Заполните BOT_TOKEN в файле .env")
 
-    bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(
+        token=settings.bot_token,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
     dp = Dispatcher()
     dp.include_routers(admin_router, user_router)
 
-    logging.info("Запускаю бота")
+    logging.getLogger(__name__).info("Запускаю бота")
     try:
         await dp.start_polling(bot)
     finally:
@@ -26,14 +30,11 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
+    setup_logging()
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        logging.info("Бот остановлен")
+        logging.getLogger(__name__).info("Бот остановлен")
     except Exception:
-        logging.exception("Ошибка при запуске бота")
+        logging.getLogger(__name__).exception("Ошибка при запуске бота")
         raise
