@@ -3,7 +3,12 @@ from html import escape
 
 from aiogram import html
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InputMediaPhoto, Message
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaPhoto,
+    Message,
+)
 
 from database.models import Furniture
 from settings.config import settings
@@ -16,7 +21,9 @@ def _link(url: str, label: str) -> str:
     return f'<a href="{escape(url, quote=True)}">{label}</a>'
 
 
-async def send_card(message: Message, item: Furniture) -> None:
+async def send_card(
+    message: Message, item: Furniture, back_data: str
+) -> None:
     photos = item.photos[:10]
 
     try:
@@ -62,4 +69,12 @@ async def send_card(message: Message, item: Furniture) -> None:
         f"📸 <b>Instagram:</b> "
         f"{_link(settings.instagram_url, 'Открыть профиль')}"
     )
-    await message.answer(text)
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[[
+            InlineKeyboardButton(
+                text="⬅️ Назад",
+                callback_data=back_data,
+            )
+        ]]
+    )
+    await message.answer(text, reply_markup=keyboard)

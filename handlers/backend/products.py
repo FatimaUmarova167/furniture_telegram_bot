@@ -69,7 +69,7 @@ async def show_products(
         pass
 
     for item in page_items:
-        await send_card(message, item)
+        await send_card(message, item, back_data)
 
     keyboard = build_products_keyboard(
         category_id,

@@ -1,3 +1,5 @@
+from aiogram.methods import SendMessage
+
 from database.crud import CrudFurniture
 from keyboard.callbacks import (
     AdminCB,
@@ -23,6 +25,7 @@ async def test_start_menu_and_info_screens():
     case = BotCase()
     await case.msg(USER_ID, "/start")
     assert any("Добро пожаловать" in t for t in case.sent_texts())
+    assert not any("номер телефона" in t for t in case.sent_texts())
     assert len(case.inline_buttons()) == 11
 
     case.clear()
@@ -74,6 +77,22 @@ async def test_category_navigation_pagination_and_card():
     assert "Страна:" in cards[0] and "Россия" in cards[0]
     assert "WhatsApp:" in cards[0] and "Telegram:" in cards[0]
     assert "Instagram:" in cards[0]
+
+    card_messages = [
+        m
+        for m in case.session.requests
+        if isinstance(m, SendMessage)
+        and m.text
+        and "Категория:" in m.text
+        and "Описание:" in m.text
+    ]
+    assert len(card_messages) == 3
+    for message in card_messages:
+        button = message.reply_markup.inline_keyboard[0][0]
+        assert button.text == "⬅️ Назад"
+        assert button.callback_data == CategoryCB(
+            category_id=kitchen.id
+        ).pack()
 
     next_button = next(
         b for b in case.inline_buttons() if (b.text or "") == "▶️"
