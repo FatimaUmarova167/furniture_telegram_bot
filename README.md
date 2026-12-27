@@ -53,12 +53,28 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-4. Создать файл `.env` по примеру `.env.example`, указать токен бота от `@BotFather` и ID администраторов через запятую:
+
+4. Создать файл `.env` на основе `.env.example` и заполнить настройки:
 
 ```env
 BOT_TOKEN=ваш_токен
 ADMIN_IDS=123456789,987654321
+ORDER_CONTACTS=+7XXXXXXXXXX
+WHATSAPP_URL=https://wa.me/7XXXXXXXXXX
+TELEGRAM_URL=https://t.me/username
+INSTAGRAM_URL=https://www.instagram.com/example/
+ABOUT_TEXT="Наш мебельный каталог предлагает мебель для вашего дома."
+COOPERATION_TEXT="Мы открыты к сотрудничеству с поставщиками и партнёрами."
 ```
+
+- `BOT_TOKEN` — токен бота, полученный через @BotFather.
+- `ADMIN_IDS` — Telegram ID администраторов через запятую.
+- `ORDER_CONTACTS` — контактный номер для заказа мебели.
+- `WHATSAPP_URL`, `TELEGRAM_URL`, `INSTAGRAM_URL` — ссылки для связи с компанией.
+- `ABOUT_TEXT` — описание компании.
+- `COOPERATION_TEXT` — информация о сотрудничестве.
+
+Замените примеры контактов и ссылок на реальные данные.
 
 5. Создать таблицы и заполнить начальные категории:
 
