@@ -21,16 +21,18 @@ def button(text, action, category_id=0, furniture_id=0):
 
 
 @router.callback_query(AdminCB.filter(F.action == "delete_furniture"))
-async def begin(callback: CallbackQuery, state):
+@router.callback_query(Steps.select_furniture, AdminCB.filter(F.action == "delete_back_categories"))
+async def begin(callback: CallbackQuery, callback_data: AdminCB, state):
     await callback.answer()
     if not isinstance(callback.message, Message):
         return
-    if await state.get_state() is not None:
+    if callback_data.action == "delete_furniture" and await state.get_state() is not None:
         await callback.message.answer("Предыдущее действие отменено.",
                                       reply_markup=ReplyKeyboardRemove())
     await state.clear()
     categories = await crud.get_categories()
     buttons = [button(c.name, "delete_category", c.id) for c in categories]
+    buttons.append(button("⬅️ Назад", "menu"))
     buttons.append(button("❌ Отменить", "delete_cancel"))
     await state.set_state(Steps.select_category)
     await callback.message.answer(
@@ -52,6 +54,7 @@ async def choose_category(callback: CallbackQuery, callback_data: AdminCB, state
                "delete_item", category.id, item.id)
         for item in items
     ]
+    buttons.append(button("⬅️ Назад", "delete_back_categories"))
     buttons.append(button("❌ Отменить", "delete_cancel"))
     await state.update_data(category_id=category.id)
     await state.set_state(Steps.select_furniture)
@@ -130,7 +133,8 @@ async def require_button(message):
 
 
 @router.callback_query(AdminCB.filter(F.action.in_({
-    "delete_category", "delete_item", "delete_confirm", "delete_cancel"
+    "delete_category", "delete_item", "delete_confirm", "delete_cancel",
+    "delete_back_categories"
 })))
 async def expired(callback: CallbackQuery):
     await callback.answer("Эта кнопка уже неактуальна.", show_alert=True)
