@@ -27,15 +27,18 @@ MAX_DESCRIPTION_LENGTH = 800
 @router.callback_query(AdminCB.filter(F.action == "add_furniture"))
 async def start_add_furniture(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
+    previous_state = await state.get_state()
+    await state.clear()
     categories = await crud.get_categories()
     if not categories:
+        if previous_state is not None:
+            await callback.message.answer("Предыдущее действие отменено.", reply_markup=ReplyKeyboardRemove())
         await callback.message.answer(
             "Категорий пока нет. Сначала добавьте категорию в админ-панели.",
             reply_markup=get_admin_return_kb(),
         )
         return
 
-    await state.clear()
     await state.set_state(NewFurnitureStates.category)
     await callback.message.answer(
         "Добавление мебели.\nДля отмены на любом шаге нажмите «Отменить».",
@@ -54,18 +57,11 @@ async def start_add_furniture(callback: CallbackQuery, state: FSMContext) -> Non
         NewFurnitureStates.country,
         NewFurnitureStates.description,
     ),
-    F.text == "Отменить",
+    F.text.casefold().in_({"отменить", "отмена"}),
 )
 async def cancel_add_furniture(message: Message, state: FSMContext) -> None:
-    await state.clear()
-    await message.answer(
-        "Добавление мебели отменено.",
-        reply_markup=ReplyKeyboardRemove(),
-    )
-    await message.answer(
-        "Вернуться в панель администратора:",
-        reply_markup=get_admin_return_kb(),
-    )
+    from handlers.admin.admin_panel import cancel
+    await cancel(message, state)
 
 
 @router.callback_query(NewFurnitureStates.category, CategoryCB.filter())
@@ -80,7 +76,7 @@ async def process_category(
         await callback.message.answer("Категория не найдена. Выберите категорию из списка.")
         return
 
-    await state.update_data(category_name=category.name)
+    await state.update_data(category_id=category.id, category_name=category.name)
 
     if category.type == "kitchen":
         await state.update_data(country_name="RU")
@@ -116,6 +112,10 @@ async def process_kitchen_type(
     state: FSMContext,
 ) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if callback_data.category_id != data.get("category_id"):
+        await callback.message.answer("Выберите тип кухни для выбранной категории.")
+        return
     if callback_data.kitchen_type not in VALID_KITCHEN_TYPES:
         await callback.message.answer("Неверный тип кухни. Выберите «Прямая» или «Угловая».")
         return
@@ -146,6 +146,10 @@ async def process_country(
     state: FSMContext,
 ) -> None:
     await callback.answer()
+    data = await state.get_data()
+    if callback_data.category_id != data.get("category_id"):
+        await callback.message.answer("Выберите страну для выбранной категории.")
+        return
     if callback_data.country not in VALID_COUNTRIES:
         await callback.message.answer("Неверная страна. Выберите Россию или Турцию.")
         return
@@ -172,7 +176,7 @@ async def invalid_country_input(message: Message) -> None:
 @router.message(NewFurnitureStates.description, F.text)
 async def process_description(message: Message, state: FSMContext) -> None:
     raw_text = message.text.strip()
-    if not raw_text:
+    if not raw_text or raw_text.startswith("/"):
         await message.answer(
             "Описание не может быть пустым. Введите название, размеры, материалы и цену:",
             reply_markup=get_cancel_kb(),
@@ -188,9 +192,9 @@ async def process_description(message: Message, state: FSMContext) -> None:
     else:
         full_description = escaped_text
 
-    if len(full_description) > MAX_DESCRIPTION_LENGTH:
+    if len(raw_text) > MAX_DESCRIPTION_LENGTH:
         await message.answer(
-            f"Описание слишком длинное ({len(full_description)} символов). "
+            f"Описание слишком длинное ({len(raw_text)} символов). "
             f"Максимум — {MAX_DESCRIPTION_LENGTH} символов. Сократите текст и отправьте снова:",
             reply_markup=get_cancel_kb(),
         )
@@ -216,3 +220,10 @@ async def invalid_description_input(message: Message) -> None:
         f"(до {MAX_DESCRIPTION_LENGTH} символов) или нажмите «Отменить».",
         reply_markup=get_cancel_kb(),
     )
+
+@router.callback_query(
+    StateFilter(NewFurnitureStates),
+    F.data.startswith(("category:", "country:", "kitchen:")),
+)
+async def expired_selection(callback: CallbackQuery) -> None:
+    await callback.answer("Эта кнопка не относится к текущему шагу.", show_alert=True)

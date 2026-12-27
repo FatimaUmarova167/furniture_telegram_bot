@@ -1,7 +1,12 @@
+import logging
+from html import unescape
+
 from aiogram import F, Router, html
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, ReplyKeyboardRemove
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from database.crud import CrudFurniture
 from states.states import NewFurnitureStates
@@ -41,20 +46,13 @@ async def handle_photo(message: Message, state: FSMContext) -> None:
     file_id = message.photo[-1].file_id
     photos.append(file_id)
 
-    last_group_id = data.get("last_media_group_id")
-    await state.update_data(photos=photos, last_media_group_id=message.media_group_id)
-
-    if message.media_group_id is None or message.media_group_id != last_group_id:
-        if message.media_group_id:
-            await message.answer(
-                f"📸 Фотографии из альбома добавлены (всего загружено: {len(photos)}/{MAX_PHOTOS}).\n"
-                "Отправьте ещё фото или нажмите «Завершить добавление»."
-            )
-        else:
-            await message.answer(
-                f"📸 Фото добавлено ({len(photos)}/{MAX_PHOTOS}).\n"
-                "Отправьте ещё фото или нажмите «Завершить добавление»."
-            )
+    await state.update_data(photos=photos)
+    text = f"📸 Фото добавлено ({len(photos)}/{MAX_PHOTOS}).\n"
+    if len(photos) == MAX_PHOTOS:
+        text += "⚠️ Достигнут лимит фотографий. Нажмите «Завершить добавление»."
+    else:
+        text += "Отправьте ещё фото или нажмите «Завершить добавление»."
+    await message.answer(text)
 
 
 @router.message(NewFurnitureStates.photos, F.text.casefold() == "завершить добавление")
@@ -73,10 +71,8 @@ async def finish_furniture_creation(message: Message, state: FSMContext) -> None
     country_name: str = (data.get("country_name") or "").strip()
     kitchen_type: str | None = data.get("kitchen_type")
 
-    if kitchen_type and "кух" in category_name.lower():
-        prefix = f"[{kitchen_type}]"
-        if not description.startswith(prefix):
-            description = f"{prefix} {description}".strip()
+    # Шаг описания уже добавил [Прямая] или [Угловая].
+    # Не добавляем второй префикс и не угадываем тип по названию категории.
 
     furniture = await crud.create_furniture(
         description=description,
@@ -96,6 +92,7 @@ async def finish_furniture_creation(message: Message, state: FSMContext) -> None
         category_name=category_name,
         country_name=country_name,
         description=description,
+        kitchen_type=kitchen_type,
     )
 
 
@@ -107,6 +104,7 @@ async def save_photos_and_notify(
     category_name: str,
     country_name: str,
     description: str,
+    kitchen_type: str | None = None,
 ) -> None:
     is_saved = await crud.add_photos_to_furniture(
         furniture_id=furniture_id,
@@ -114,7 +112,27 @@ async def save_photos_and_notify(
     )
 
     if not is_saved:
-        await message.answer("⚠️ Мебель создана, но возникла ошибка при сохранении фотографий.")
+        # Два последовательных CRUD-вызова, как в учебном примере.
+        # При ошибке фотографии пробуем убрать незавершённый товар.
+        try:
+            removed = await crud.delete_furniture(furniture_id)
+        except SQLAlchemyError:
+            logging.exception("Ошибка удаления незавершённой мебели")
+            removed = False
+
+        if removed:
+            await message.answer(
+                "❌ Ошибка сохранения фотографий. Незавершённый товар удалён, попробуйте ещё раз."
+            )
+        else:
+            # Не создаём новый дубль при повторном нажатии.
+            await state.clear()
+            await message.answer(
+                f"⚠️ Ошибка сохранения фото. Проверьте незавершённый товар #{furniture_id} в админ-панели.",
+                reply_markup=ReplyKeyboardRemove(),
+            )
+            from handlers.admin.admin_panel import panel
+            await panel(message, state)
         return
 
     await state.clear()
@@ -124,7 +142,10 @@ async def save_photos_and_notify(
         country_name=country_name,
         description=description,
         photos_count=len(photos),
+        kitchen_type=kitchen_type,
     )
+    from handlers.admin.admin_panel import panel
+    await panel(message, state)
 
 
 async def send_success_summary(
@@ -133,12 +154,11 @@ async def send_success_summary(
     country_name: str,
     description: str,
     photos_count: int,
+    kitchen_type: str | None = None,
 ) -> None:
-    
-    kitchen = next(
-        (k for k in ("Прямая", "Угловая") if description.startswith(f"[{k}]")),
-        "Не указан",
-    )
+    kitchen = kitchen_type or "Не указан"
+    if kitchen_type:
+        description = description.removeprefix(f"[{kitchen_type}] ")
     country = {"RU": "🇷🇺 Россия", "TR": "🇹🇷 Турция"}.get(country_name, "Не указана")
     summary = (
         "🎉 <b>Мебель успешно добавлена!</b>\n\n"
@@ -146,7 +166,7 @@ async def send_success_summary(
         f"• Тип кухни: {kitchen}\n"
         f"• Страна: {country}\n"
         f"• Фотографий: {photos_count}\n\n"
-        f"📄 <b>Описание:</b>\n{description}"
+        f"📄 <b>Описание:</b>\n{html.quote(unescape(description))}"
     )
     await message.answer(
         summary,

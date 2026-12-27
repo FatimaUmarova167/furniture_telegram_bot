@@ -17,3 +17,8 @@ new_furniture_router.message.middleware(guard)
 new_furniture_router.callback_query.middleware(guard)
 admin_router.include_router(new_furniture_router)
 
+from .remove_furniture import router as remove_furniture_router
+
+remove_furniture_router.message.middleware(guard)
+remove_furniture_router.callback_query.middleware(guard)
+admin_router.include_router(remove_furniture_router)

@@ -1,12 +1,15 @@
-from aiogram import F, Router
+from aiogram import F, Router, html
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
 from database.crud import CrudFurniture
 from keyboard.callbacks import MenuCB
-from keyboard.main_menu import main_menu
+from keyboard.main_menu import main_menu, back_menu
 from settings.config import ADMIN_IDS
+from settings import config
+from .card import contacts_text
 
 router = Router(name="start")
 crud = CrudFurniture()
@@ -36,7 +39,11 @@ async def show_main_menu(message: Message, edit: bool = False) -> None:
     keyboard = main_menu(categories)
 
     if edit and message.text is not None:
-        await message.edit_text(WELCOME_TEXT, reply_markup=keyboard)
+        try:
+            await message.edit_text(WELCOME_TEXT, reply_markup=keyboard)
+        except TelegramBadRequest as exc:
+            if "message is not modified" not in str(exc).casefold():
+                await message.answer(WELCOME_TEXT, reply_markup=keyboard)
     else:
         await message.answer(WELCOME_TEXT, reply_markup=keyboard)
 
@@ -81,3 +88,24 @@ async def return_to_main(callback: CallbackQuery, state: FSMContext) -> None:
 )
 async def deny_settings(callback: CallbackQuery) -> None:
     await callback.answer("Доступ закрыт", show_alert=True)
+
+@router.callback_query(MenuCB.filter(F.action.in_({"about", "cooperation"})))
+async def information(callback: CallbackQuery, callback_data: MenuCB,
+                      state: FSMContext) -> None:
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+    await reset_menu_state(callback.message, state)
+    if callback_data.action == "about":
+        title = "ℹ️ <b>О компании / Контакты</b>"
+        description = config.ABOUT_TEXT or "Информация о компании пока не указана."
+    else:
+        title = "🤝 <b>Сотрудничество</b>"
+        description = config.COOPERATION_TEXT or "Информация о сотрудничестве пока не указана."
+
+    text = f"{title}\n\n{html.quote(description)}\n\n{contacts_text()}"
+    try:
+        await callback.message.edit_text(text, reply_markup=back_menu())
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc).casefold():
+            await callback.message.answer(text, reply_markup=back_menu())

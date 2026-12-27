@@ -19,7 +19,6 @@ from states.states import NewCategoryStates as Steps
 
 
 crud = CrudFurniture()
-
 write_lock = asyncio.Lock()
 
 
@@ -39,6 +38,7 @@ async def prompt(message, state, step):
         ),
     }[step]
 
+    await state.update_data(description=None, preview_message_id=None)
     await state.set_state(target)
 
     await message.answer(
@@ -193,6 +193,7 @@ def register_categories(router, panel, cancel):
             )
 
         except SQLAlchemyError:
+            await state.update_data(preview_message_id=None)
             return await message.answer(
                 "Не удалось сохранить категорию. "
                 "Повторите ввод описания или пропустите шаг.",
@@ -206,11 +207,12 @@ def register_categories(router, panel, cancel):
         )
 
     async def show_preview(message, state, description):
-        await state.update_data(description=description)
+        await state.update_data(description=description, preview_message_id=None)
         data = await state.get_data()
-        await message.answer(
+        preview = await message.answer(
             "🎯 <b>Предпросмотр новой категории</b>\n\n"
             f"{html.quote(data['name'])}\n"
+            f"Тип: {html.quote(CATEGORY_TYPES[data['kind']])}\n"
             f"<i>{html.quote(description or 'Без описания')}</i>\n\n"
             "Проверьте, всё ли верно, и нажмите «Сохранить» или «Отменить».",
             reply_markup=make_row_inline_keyboards([
@@ -218,16 +220,18 @@ def register_categories(router, panel, cancel):
                 ("❌ Отменить", "category_cancel"),
             ]),
         )
+        await state.update_data(preview_message_id=preview.message_id)
 
     @router.callback_query(
         Steps.description_category,
         F.data == "save_category"
     )
     async def confirm_save(callback, state):
-        await callback.answer()
         data = await state.get_data()
-        if "description" not in data:
-            return await prompt(callback.message, state, "description")
+        if callback.message.message_id != data.get("preview_message_id"):
+            await callback.answer("Этот предпросмотр устарел.", show_alert=True)
+            return
+        await callback.answer()
         await save(callback.message, state, data["description"])
 
 
@@ -259,6 +263,12 @@ def register_categories(router, panel, cancel):
                 "description"
             )
 
+        if len(value.encode("utf-16-le")) // 2 > 3000:
+            await state.update_data(preview_message_id=None)
+            return await message.answer(
+                "Слишком длинное описание. Сократите его или пропустите.",
+                reply_markup=category_kb("description"),
+            )
         await show_preview(message, state, value)
 
     @router.callback_query(

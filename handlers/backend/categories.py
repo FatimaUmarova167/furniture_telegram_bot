@@ -39,17 +39,24 @@ async def select_category(
             f"<b>{name}</b>\nВыберите тип кухни:",
             reply_markup=kitchen_menu(category.id),
         )
-    else:
+    elif category.type == "none":
         await callback.answer()
-        await show_products(callback.message, callback_data.category_id) 
+        await show_products(callback.message, callback_data.category_id)
+    else:
+        await callback.answer("Неизвестный тип категории.", show_alert=True)
 
 
 @router.callback_query(CountryCB.filter())
 async def select_country(callback: CallbackQuery, callback_data: CountryCB) -> None:
+    category = await crud.get_category(callback_data.category_id)
+    if (not isinstance(callback.message, Message) or category is None
+            or category.type != "country" or callback_data.country not in ("RU", "TR")):
+        await callback.answer("Неверная категория или страна.", show_alert=True)
+        return
     await callback.answer()
     await show_products(
         callback.message, callback_data.category_id,
-        country=callback_data.country or None,
+        country=callback_data.country,
     )
 
 
@@ -57,8 +64,14 @@ async def select_country(callback: CallbackQuery, callback_data: CountryCB) -> N
 async def select_kitchen_type(
     callback: CallbackQuery, callback_data: KitchenTypeCB
 ) -> None:
+    category = await crud.get_category(callback_data.category_id)
+    if (not isinstance(callback.message, Message) or category is None
+            or category.type != "kitchen"
+            or callback_data.kitchen_type not in ("Прямая", "Угловая")):
+        await callback.answer("Неверная категория или тип кухни.", show_alert=True)
+        return
     await callback.answer()
     await show_products(
         callback.message, callback_data.category_id,
-        kitchen_type=callback_data.kitchen_type or None,
+        kitchen_type=callback_data.kitchen_type,
     )

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 
+from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -15,7 +16,7 @@ async def main() -> None:
         raise RuntimeError("Заполните BOT_TOKEN в файле .env")
 
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    dp = Dispatcher()
+    dp = Dispatcher(events_isolation=SimpleEventIsolation())
     dp.include_routers(admin_router, user_router)
 
     logging.info("Запускаю бота")
